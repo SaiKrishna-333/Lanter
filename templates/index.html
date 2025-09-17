@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    <title>🌐 Slang & Sentiment Translator</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            border-radius: 16px;
+        }
+        .result-box {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-origin: top;
+        }
+        .result-box:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .btn-primary {
+            background: linear-gradient(45deg, #6366F1, #8B5CF6);
+            transition: all 0.3s ease;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
+        }
+        .language-select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1em;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .text-gradient {
+            background: linear-gradient(45deg, #4F46E5, #7C3AED);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+    <div class="container mx-auto max-w-5xl">
+        <header class="text-center mb-12 animate__animated animate__fadeIn">
+            <h1 class="text-5xl font-bold text-gradient mb-3">Slang & Sentiment Translator</h1>
+            <p class="text-gray-600 text-lg">Transform informal language into clear translations with sentiment analysis</p>
+            <div class="w-24 h-1 bg-gradient-to-r from-indigo-500 to-purple-500 mx-auto mt-4 rounded-full"></div>
+        </header>
+
+        <div class="glass-card p-8 mx-auto transition-all duration-300 hover:shadow-xl">
+            <div class="mb-6">
+                <label for="text-input" class="block text-gray-700 font-medium mb-2">Enter your text:</label>
+                <textarea id="text-input" rows="4" class="w-full px-5 py-3 text-gray-700 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition-all duration-300 resize-none" placeholder="Type your slang or informal text here..."></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div>
+                    <label for="target-lang" class="block text-gray-700 font-medium mb-2">Target Language:</label>
+                    <select id="target-lang" class="w-full px-5 py-3 text-gray-700 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition-all duration-300 language-select">
+                        {% for code, name in languages.items() %}
+                        <option value="{{ code }}" {% if code == 'en' %}selected{% endif %}>{{ name }} ({{ code|upper }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <button id="translate-btn" class="w-full btn-primary text-white py-3 px-6 rounded-xl text-lg font-semibold transition-all duration-300 transform hover:scale-[1.02]">
+                        <span class="flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+                            </svg>
+                            Translate & Analyze
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div id="results" class="mt-8 hidden">
+                <div class="glass-card p-6 mb-6">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">Language Detection</h3>
+                    <div id="language-info" class="flex items-center">
+                        <div class="text-4xl mr-4" id="detected-flag">🌐</div>
+                        <div>
+                            <p class="text-gray-700">Detected: <span id="detected-language" class="font-medium">-</span></p>
+                            <p class="text-sm text-gray-500">Target: <span id="target-language">-</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div class="glass-card p-6 result-box">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">Original Text</h3>
+                        <div id="original-text" class="text-gray-700 bg-gray-50 p-4 rounded-lg min-h-24"></div>
+                    </div>
+                    <div class="glass-card p-6 result-box">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">Translation</h3>
+                        <div id="translation" class="text-gray-700 bg-gray-50 p-4 rounded-lg min-h-24"></div>
+                    </div>
+                </div>
+
+                <div class="glass-card p-6 mb-6">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">Sentiment & Emotion Analysis</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h4 class="text-lg font-medium text-gray-700 mb-3">Sentiment</h4>
+                            <div class="flex items-center mb-2">
+                                <span id="sentiment-icon" class="text-4xl mr-3">😐</span>
+                                <div>
+                                    <span id="sentiment-text" class="text-lg font-medium">Neutral</span>
+                                    <div class="w-full bg-gray-200 rounded-full h-2.5 mt-1">
+                                        <div id="sentiment-bar" class="bg-gray-400 h-2.5 rounded-full" style="width: 50%"></div>
+                                    </div>
+                                    <p id="confidence" class="text-sm text-gray-500">Confidence: <span>0</span>%</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-lg font-medium text-gray-700 mb-3">Emotion</h4>
+                            <div class="flex items-center">
+                                <span id="emotion-icon" class="text-4xl mr-3">❓</span>
+                                <div>
+                                    <span id="emotion-text" class="text-lg font-medium">-</span>
+                                    <div class="w-full bg-gray-200 rounded-full h-2.5 mt-1">
+                                        <div id="emotion-bar" class="bg-pink-400 h-2.5 rounded-full" style="width: 0%"></div>
+                                    </div>
+                                    <p id="emotion-confidence" class="text-sm text-gray-500">Confidence: <span>0</span>%</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Add character counter functionality
+        document.getElementById('text-input').addEventListener('input', function() {
+            const charCount = this.value.length;
+            const maxLength = 500;
+            const charCounter = document.getElementById('char-counter');
+            
+            if (charCount > maxLength) {
+                this.value = this.value.substring(0, maxLength);
+                charCounter.textContent = maxLength;
+                charCounter.classList.add('text-red-500');
+            } else {
+                charCounter.textContent = charCount;
+                charCounter.classList.remove('text-red-500');
+            }
+        });
+
+        // Add loading state and animations
+        // Country code to flag emoji mapping
+        const countryCodeToFlag = (countryCode) => {
+            // Special cases first
+            const specialCases = {
+                'en': '🇬🇧',
+                'zh-cn': '🇨🇳',
+                'ja': '🇯🇵',
+                'ko': '🇰🇷',
+                'hi': '🇮🇳',
+                'ta': '🇮🇳',
+                'te': '🇮🇳',
+                'kn': '🇮🇳',
+                'ml': '🇮🇳',
+                'bn': '🇧🇩',
+                'ar': '🇸🇦',
+                'el': '🇬🇷',
+                'ru': '🇷🇺'
+            };
+            
+            if (specialCases[countryCode]) {
+                return specialCases[countryCode];
+            }
+            
+            // For other countries, use the first two letters
+            if (countryCode.length === 2) {
+                const codePoints = countryCode
+                    .toUpperCase()
+                    .split('')
+                    .map(char => 127397 + char.charCodeAt(0));
+                return String.fromCodePoint(...codePoints);
+            }
+            
+            return '🌐';
+        };
+
+        // Sentiment and emotion to emoji mapping
+        const sentimentToEmoji = {
+            // Sentiments
+            'positive': '😊',
+            'negative': '😞',
+            'neutral': '😐',
+            // Emotions
+            'joy': '😊',
+            'joyful': '😊',
+            'happy': '😊',
+            'sadness': '😢',
+            'sad': '😢',
+            'anger': '😠',
+            'angry': '😠',
+            'fear': '😨',
+            'fearful': '😨',
+            'surprise': '😲',
+            'surprised': '😲',
+            'disgust': '🤢',
+            'trust': '🤝',
+            'anticipation': '🤔',
+            'neutral': '😐'
+        };
+        
+        // Sentiment and emotion to color mapping
+        const sentimentToColor = {
+            'positive': 'bg-green-500',
+            'negative': 'bg-red-500',
+            'neutral': 'bg-blue-500',
+            'joy': 'bg-yellow-400',
+            'happy': 'bg-yellow-400',
+            'joyful': 'bg-yellow-400',
+            'sadness': 'bg-blue-400',
+            'sad': 'bg-blue-400',
+            'anger': 'bg-red-600',
+            'angry': 'bg-red-600',
+            'fear': 'bg-purple-500',
+            'fearful': 'bg-purple-500',
+            'surprise': 'bg-pink-400',
+            'surprised': 'bg-pink-400',
+            'disgust': 'bg-green-600',
+            'trust': 'bg-blue-300',
+            'anticipation': 'bg-orange-400',
+            'default': 'bg-gray-500'
+        };
+        
+        // Helper function to get color class
+        function getColorClass(sentiment) {
+            return sentimentToColor[sentiment.toLowerCase()] || sentimentToColor['default'];
+        }
+
+
+
+        document.getElementById('translate-btn').addEventListener('click', async () => {
+            const text = document.getElementById('text-input').value.trim();
+            const targetLang = document.getElementById('target-lang').value;
+            const translateBtn = document.getElementById('translate-btn');
+            const resultsSection = document.getElementById('results');
+            
+            if (!text) {
+                showNotification('Please enter some text to translate', 'error');
+                return;
+            }
+
+            try {
+                // Show loading state
+                translateBtn.disabled = true;
+                translateBtn.innerHTML = `
+                    <span class="flex items-center justify-center">
+                        <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Analyzing...
+                    </span>`;
+
+                const response = await fetch('/translate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        target_lang: targetLang
+                    }),
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Failed to process text');
+                }
+
+                const data = await response.json();
+                console.log('Server response:', data); // Debug log
+                
+                // Show results section
+                resultsSection.classList.remove('hidden');
+                resultsSection.classList.add('animate__animated', 'animate__fadeIn');
+                
+                // Update UI with results
+                document.getElementById('original-text').textContent = data.original_text || text;
+                document.getElementById('translation').textContent = data.translated_text || 'No translation available';
+                
+                // Update language info
+                const detectedLang = data.detected_language || {};
+                const targetLangInfo = data.target_language || {};
+                
+                document.getElementById('detected-flag').textContent = countryCodeToFlag(detectedLang.code || '');
+                document.getElementById('detected-language').textContent = `${detectedLang.name || 'Unknown'} (${detectedLang.code?.toUpperCase() || '??'})`;
+                document.getElementById('target-language').textContent = `${targetLangInfo.name || 'Unknown'} (${targetLangInfo.code?.toUpperCase() || '??'})`;
+                
+                // Update sentiment analysis
+                const sentiment = (data.sentiment?.label || 'neutral').toLowerCase();
+                const sentimentConfidence = data.sentiment?.confidence ? Math.max(10, Math.round(data.sentiment.confidence * 100)) : 10;
+                const sentimentDisplay = sentiment.charAt(0).toUpperCase() + sentiment.slice(1);
+                
+                document.getElementById('sentiment-text').textContent = sentimentDisplay;
+                document.getElementById('confidence').querySelector('span').textContent = sentimentConfidence;
+                
+                // Update emotion analysis
+                const emotion = (data.emotion?.category || 'neutral').toLowerCase();
+                const emotionLabel = (data.emotion?.label || 'neutral').toLowerCase();
+                const emotionConfidence = data.emotion?.confidence ? Math.max(10, Math.round(data.emotion.confidence * 100)) : 10;
+                const emotionDisplay = emotionLabel.charAt(0).toUpperCase() + emotionLabel.slice(1);
+                
+                document.getElementById('emotion-text').textContent = emotionDisplay;
+                document.getElementById('emotion-confidence').querySelector('span').textContent = emotionConfidence;
+                
+                // Get emojis
+                const sentimentEmoji = sentimentToEmoji[sentiment] || '❓';
+                const emotionEmoji = sentimentToEmoji[emotion] || sentimentToEmoji[emotionLabel] || '❓';
+                
+                // Update sentiment and emotion icons
+                const sentimentIcon = document.getElementById('sentiment-icon');
+                const emotionIcon = document.getElementById('emotion-icon');
+                
+                if (sentimentIcon) sentimentIcon.textContent = sentimentEmoji;
+                if (emotionIcon) emotionIcon.textContent = emotionEmoji;
+                
+                // Update sentiment and emotion bars with smooth transitions
+                const sentimentBar = document.getElementById('sentiment-bar');
+                const emotionBar = document.getElementById('emotion-bar');
+                
+                // Only proceed if both bars exist
+                if (sentimentBar && emotionBar) {
+                    try {
+                        // Get colors based on sentiment and emotion
+                        const sentimentColor = getColorClass(sentiment) || 'bg-blue-500';
+                        const emotionColor = getColorClass(emotion) || 'bg-purple-500';
+                        
+                        // Animate the progress bars with smooth transitions
+                        setTimeout(() => {
+                            try {
+                                // Reset and animate sentiment bar
+                                sentimentBar.style.transition = 'none';
+                                sentimentBar.style.width = '0%';
+                                sentimentBar.className = `${sentimentColor} h-2.5 rounded-full`;
+                                
+                                // Force reflow
+                                void sentimentBar.offsetWidth;
+                                
+                                // Animate to target width
+                                sentimentBar.style.transition = 'width 1s ease-in-out';
+                                sentimentBar.style.width = `${sentimentConfidence}%`;
+                                
+                                // Reset and animate emotion bar
+                                emotionBar.style.transition = 'none';
+                                emotionBar.style.width = '0%';
+                                emotionBar.className = `${emotionColor} h-2.5 rounded-full`;
+                                
+                                // Force reflow
+                                void emotionBar.offsetWidth;
+                                
+                                // Animate to target width
+                                emotionBar.style.transition = 'width 1s ease-in-out';
+                                emotionBar.style.width = `${emotionConfidence}%`;
+                            } catch (e) {
+                                console.error('Error animating progress bars:', e);
+                            }
+                        }, 100);
+                    } catch (e) {
+                        console.error('Error setting up progress bar animation:', e);
+                    }
+                }
+                
+                // Animate result boxes one by one
+                const resultBoxes = resultsSection.querySelectorAll('.result-box');
+                resultBoxes.forEach((box, index) => {
+                    setTimeout(() => {
+                        box.classList.add('animate__animated', 'animate__fadeInUp');
+                    }, index * 200);
+                });
+                
+                // Scroll to results
+                resultsSection.scrollIntoView({ behavior: 'smooth' });
+            } catch (error) {
+                console.error('Error:', error);
+                showNotification('Error: ' + (error.message || 'An error occurred'), 'error');
+            } finally {
+                // Reset button state
+                translateBtn.disabled = false;
+                translateBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+                    </svg>
+                    Translate & Analyze
+                `;
+            }
+        });
+
+        // Helper function to show notifications
+        function showNotification(message, type = 'info') {
+            // Remove any existing notifications
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+            
+            const notification = document.createElement('div');
+            notification.className = `fixed bottom-6 right-6 px-6 py-3 rounded-lg shadow-lg text-white font-medium animate__animated animate__fadeInRight ${
+                type === 'error' ? 'bg-red-500' : 'bg-indigo-500'
+            }`;
+            notification.textContent = message;
+            notification.classList.add('notification');
+            
+            document.body.appendChild(notification);
+            
+            // Auto-remove notification after 5 seconds
+            setTimeout(() => {
+                notification.classList.add('animate__fadeOutRight');
+                setTimeout(() => notification.remove(), 300);
+            }, 5000);
+        }
+
+        // Add animation on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            // Add animation to the main card
+            const card = document.querySelector('.glass-card');
+            if (card) {
+                card.style.opacity = '0';
+                card.style.transform = 'translateY(20px)';
+                setTimeout(() => {
+                    card.style.transition = 'opacity 0.6s ease-out, transform 0.6s ease-out';
+                    card.style.opacity = '1';
+                    card.style.transform = 'translateY(0)';
+                }, 100);
+            }
+            
+            // Add character counter
+            const textArea = document.getElementById('text-input');
+            if (textArea) {
+                const charCounter = document.createElement('div');
+                charCounter.id = 'char-counter';
+                charCounter.className = 'text-right text-sm text-gray-500 mt-1';
+                charCounter.textContent = '0/500';
+                textArea.parentNode.insertBefore(charCounter, textArea.nextSibling);
+            }
+        });
+    </script>
+</body>
+</html>
